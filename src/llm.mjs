@@ -138,8 +138,9 @@ const SESSION_ID_PATTERN = /^[A-Za-z0-9_.:-]{1,160}$/;
 
 /**
  * 按当前会话渲染自定义服务商的额外请求头。
- * 带 `{session_id}` 的项在拿到合法会话号时替换（可以出现多次）；没有会话号（面板测试、列模型、没有对话的绘图测试）
- * 或会话号格式不对时整行省略，不把占位符原样发给上游。不含占位符的头原样保留。
+ * 带 `{session_id}` 的项在拿到合法会话号时替换（可以出现多次）；没有会话号或会话号格式不对时整行省略，
+ * 不把占位符原样发给上游。面板测试、列模型等没有对话的入口会先生成一次性会话号再传进来。
+ * 不含占位符的头原样保留。
  * @param {Record<string, string>|undefined} headers 自定义服务商保存的额外请求头
  * @param {string} [sessionId] 当前 Siri 对话的会话号
  * @returns {Record<string, string>|undefined} 可发给上游的额外请求头

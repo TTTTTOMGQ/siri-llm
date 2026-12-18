@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setInput, surge } from "./surge-global.mjs";
 import { bytesToBase64 } from "../src/bytes.mjs";
+import { resolveConfig } from "../src/config.mjs";
+import { generateImage } from "../src/image.mjs";
 import { run } from "../src/main.mjs";
+import { listModelsWithMeta } from "../src/models.mjs";
+import { testModel } from "../src/test-model.mjs";
 import { AGENTS, argString, composeBody, fakePng, joinDeltas, parseFrames, reply, siriBody, startFakeProvider, startUpstream, visionBody } from "./helpers.mjs";
 
 const ID = "ab12cd";
@@ -140,4 +144,33 @@ test("自定义服务商：Siri 对话里触发画图时，绘图请求同样带
 	assert.equal(draw.headers[SESSION_HEADER], session, "绘图请求沿用同一会话号");
 	assert.equal(draw.headers["x-title"], "Siri");
 	assert.equal(draw.body.prompt, "a cat");
+});
+
+test("自定义服务商：没有对话的面板入口也带会话头——测试连接、列模型、直接画图各自生成一次性 sess_ 号", async t => {
+	const up = await startUpstream((req, res) => {
+		if (req.url === "/v1/models") return reply(res, { data: [{ id: "m-1" }] });
+		if (req.url === "/v1/images/generations") return reply(res, { data: [{ b64_json: bytesToBase64(fakePng(64, 64, 200)) }] });
+		return reply(res, openaiReply("pong"));
+	});
+	t.after(() => up.close());
+	surge.reset();
+	const args = customArgs(up, {}, { ImageProvider: `custom:${ID}`, ImageModel: "img-1" });
+	const cfg = resolveConfig(args);
+	assert.equal(cfg.ok, true);
+	assert.equal(cfg.image.ok, true);
+
+	const test = await testModel(cfg, { timeout: 5 });
+	assert.equal(test.ok, true);
+	const listed = await listModelsWithMeta(cfg, { timeout: 5 });
+	assert.deepEqual(listed.models, ["m-1"]);
+	const bytes = await generateImage(cfg.image, "a cat", { timeout: 5 });
+	assert.ok(bytes.length > 0);
+
+	const sent = ["/v1/chat/completions", "/v1/models", "/v1/images/generations"].map(path => up.requests.find(req => req.url === path));
+	for (const req of sent) {
+		assert.ok(req, "三种请求都应该到达上游");
+		assert.match(req.headers[SESSION_HEADER], /^sess_[0-9a-f-]{36}$/, `${req.url} 必须带合规的一次性会话号`);
+		assert.equal(req.headers["x-title"], "Siri");
+		assert.ok(!JSON.stringify(req.headers).includes("{session_id}"), "占位符不能原样发出去");
+	}
 });

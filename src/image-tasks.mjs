@@ -2,6 +2,7 @@ import { secondsLeft } from "./budget.mjs";
 import { Storage, fetch, wait } from "./deps.mjs";
 import { buildImageRequest, readImageResult, parseImageResponse } from "./image.mjs";
 import { UpstreamError, apiRoot } from "./llm.mjs";
+import { newSessionId } from "./siri.mjs";
 
 const KEY = "SiriLLMImageTasks";
 const DAY = 86400000;
@@ -55,7 +56,7 @@ const queryPattern = new RegExp("^(?:请)?(?:查看|取回|看看)(?:刚才|上�
 export const isImageQuery = text => queryPattern.test(text);
 
 // 提交最多一次。只有取得任务号后才轮询；查询和下载失败都允许稍后重取。
-export async function runImageTask(image, { prompt, images, id, timeout, policy, sessionId = "" }) {
+export async function runImageTask(image, { prompt, images, id, timeout, policy, sessionId = newSessionId() }) {
 	const adapter = Object.hasOwn(protocols, image.protocol) && protocols[image.protocol];
 	if (!adapter) throw new UpstreamError("未开启异步绘图。");
 	const start = Date.now();

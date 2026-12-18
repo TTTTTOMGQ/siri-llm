@@ -3,6 +3,7 @@ import { base64ToBytes, bytesToBase64, describeImage, randomHex } from "./bytes.
 import { IMAGE_HOST, IMAGE_PATH, USER_AGENT } from "./constants.mjs";
 import { headerOf } from "./headers.mjs";
 import { UpstreamError, apiRoot, endpoint, errorMessage, failureText, fetchWithRetry, mergeHeaders, notJsonError, resolveSessionHeaders } from "./llm.mjs";
+import { newSessionId } from "./siri.mjs";
 import { CHUNK_CHARS, MAX_CHUNKS, loadImage, saveImage } from "./state.mjs";
 import { GEMINI_ROOT, isGeminiURL, isOpenAIURL, isXAIURL } from "./urls.mjs";
 
@@ -204,12 +205,12 @@ async function requestImage(image, prompt, { timeout, policy, images = [], sessi
  * 调用画图或改图接口，拿到图片字节。默认带的参数（optionalExtra）上游不认、回 400 / 422 时，去掉它再请求一次，和没有这个默认值时的请求一样。
  * @param {object} image resolveConfig 里的 image 配置（ok 为 true 的那种）
  * @param {string} prompt 画图或改图用的描述
- * @param {{timeout:number,policy?:string,images?:{mime:string,data:string}[],sessionId?:string}} options 生成加下载一共能用多少秒、请求策略、可选的参考照片，以及当前 Siri 对话的会话号
+ * @param {{timeout:number,policy?:string,images?:{mime:string,data:string}[],sessionId?:string}} options 生成加下载一共能用多少秒、请求策略、可选的参考照片，以及当前 Siri 对话的会话号（面板里直接测试画图时没有对话，默认生成一次性会话号）
  * @returns {Promise<Uint8Array>} 图片字节
  * @throws {UpstreamError} 请求失败、不支持改图、返回里没有图片时
  */
 export async function generateImage(image, prompt, options = {}) {
-	let { timeout, policy, images = [], sessionId = "" } = options;
+	let { timeout, policy, images = [], sessionId = newSessionId() } = options;
 	options = null;
 	const started = Date.now();
 	let result;
